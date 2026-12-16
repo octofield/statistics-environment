@@ -416,9 +416,9 @@
     "常態分布": {
         "scope": "python",
         "prefix": "norm",
-        "description": "常態分布 ND(μ, σ)。x：要查的值、loc：平均數 μ、scale：標準差 σ（不是變異數！）、ppf(q)：反查使 Pr(X ≤ x) = q 的 x",
+        "description": "常態分布。⚠ 考卷寫 ND(μ, σ²)，第二個參數是變異數：ND(30, 64) → sigma = 8。x：要查的值、loc：平均數 μ、scale：標準差 σ（不是變異數！）、ppf(q)：反查使 Pr(X ≤ x) = q 的 x",
         "body": [
-            "mu, sigma = ${1:80}, ${2:10}  # 平均數、標準差（不是變異數）",
+            "mu, sigma = ${1:80}, ${2:10}  # 平均數、標準差（考卷的 ND(μ, σ²) 給的是變異數，要開根號）",
             "print('Pr(X <= x)     =', round(stats.norm.cdf(x=${3:70}, loc=mu, scale=sigma), 4))",
             "print('Pr(X >= x)     =', round(1 - stats.norm.cdf(x=${4:90}, loc=mu, scale=sigma), 4))",
             "print('Pr(a <= X <= b) =', round(stats.norm.cdf(x=${5:90}, loc=mu, scale=sigma) - stats.norm.cdf(x=${6:70}, loc=mu, scale=sigma), 4))  # F(b) - F(a)",
@@ -953,6 +953,302 @@
         "description": "任何分布：離平均數 k 個標準差以上的機率不超過 1/k²（k > 1）",
         "body": [
             "$\\Pr(|X - \\mu| \\ge k\\sigma) \\le \\frac{1}{k^2}$$0"
+        ]
+    },
+    "簡單隨機抽樣": {
+        "scope": "python",
+        "prefix": "srs",
+        "description": "df.sample(n, random_state=seed)：題目給的 seed 放 random_state；預設不放回。母體標準差用 ddof=0、樣本用 ddof=1（預設）",
+        "body": [
+            "col = df['${1:Fruit and Vegetables}']",
+            "print('母體：', round(col.mean(), 4), round(col.std(ddof=0), 4))  # 母體標準差 ddof=0",
+            "sample = col.sample(n=${2:600}, random_state=${3:22553})",
+            "print('樣本：', round(sample.mean(), 4), round(sample.std(), 4))  # 樣本標準差 ddof=1$0"
+        ]
+    },
+    "分層抽樣（比例配置）": {
+        "scope": "python",
+        "prefix": "strat",
+        "description": "每一層抽 n × N_h / N 個（四捨五入），每層用自己的 seed，再 pd.concat 合併（HW08）。seed 照層的順序對應",
+        "body": [
+            "sizes = (${1:600} * df['${2:Gender}'].value_counts() / len(df)).round().astype(int)",
+            "print(sizes)",
+            "part1 = df[df['${2:Gender}'] == ${3:'F'}].sample(n=sizes[${3:'F'}], random_state=${4:14561})",
+            "part2 = df[df['${2:Gender}'] == ${5:'M'}].sample(n=sizes[${5:'M'}], random_state=${6:25971})",
+            "strata = pd.concat([part1, part2])['${7:Fruit and Vegetables}']",
+            "print(round(strata.mean(), 4), round(strata.std(), 4))$0"
+        ]
+    },
+    "抽樣誤差": {
+        "scope": "python",
+        "prefix": "sampleerr",
+        "description": "抽樣誤差 = 統計量 − 參數（HW08 (5)）；dict 裡放各種抽樣方法的樣本",
+        "body": [
+            "pop_mean = df['${1:Fruit and Vegetables}'].mean()",
+            "for name, s in {${2:'simple random': sample, 'stratified': strata}}.items():",
+            "    print(name, round(s.mean(), 4), 'sampling error =', round(s.mean() - pop_mean, 4))$0"
+        ]
+    },
+    "樣本比例的機率": {
+        "scope": "python",
+        "prefix": "phat",
+        "description": "p̂ ≈ ND(p, √(p(1−p)/n))，條件 np、n(1−p) > 5（HW09 9.56）。p：母體比例、n：樣本數",
+        "body": [
+            "p, n = ${1:0.5}, ${2:600}",
+            "se = (p * (1 - p) / n) ** 0.5  # p̂ 的標準誤",
+            "print('np =', n * p, '、n(1 - p) =', n * (1 - p))",
+            "print(round(stats.norm.cdf(x=${3:0.45}, loc=p, scale=se), 4))  # Pr(p̂ < 0.45)$0"
+        ]
+    },
+    "信賴區間：σ 已知（z）": {
+        "scope": "python",
+        "prefix": "ciz",
+        "description": "μ 的信賴區間 x̄ ± z_{α/2}·σ/√n（Ch10）。alpha = 1 − 信心水準；z_{α/2} = stats.norm.isf(alpha / 2)",
+        "body": [
+            "x_bar, sigma, n, alpha = ${1:370.16}, ${2:75}, ${3:25}, ${4:0.05}",
+            "half = stats.norm.isf(alpha / 2) * sigma / n ** 0.5  # 誤差界限",
+            "print(f'[{x_bar - half:.4f}, {x_bar + half:.4f}]')$0"
+        ]
+    },
+    "信賴區間：σ 未知（t）": {
+        "scope": "python",
+        "prefix": "cit",
+        "description": "μ 的信賴區間 x̄ ± t_{α/2}·s/√n，自由度 n − 1（Ch12）。s：樣本標準差",
+        "body": [
+            "x_bar, s, n, alpha = ${1:550}, ${2:60}, ${3:10}, ${4:0.05}",
+            "half = stats.t.isf(alpha / 2, df=n - 1) * s / n ** 0.5",
+            "print(f'[{x_bar - half:.4f}, {x_bar + half:.4f}]')$0"
+        ]
+    },
+    "信賴區間：原始資料": {
+        "scope": "python",
+        "prefix": "cidata",
+        "description": "從原始資料算 x̄、s（ddof=1）、n 再做 t 區間；σ 已知時把 stats.t 換成 stats.norm、s 換成 σ",
+        "body": [
+            "x = ${1:df['Rounds']}",
+            "x_bar, s, n = np.mean(x), np.std(x, ddof=1), len(x)",
+            "half = stats.t.isf(${2:0.05} / 2, df=n - 1) * s / n ** 0.5",
+            "print(f'x̄ = {x_bar:.4f}，s = {s:.4f}，n = {n}，CI = [{x_bar - half:.4f}, {x_bar + half:.4f}]')$0"
+        ]
+    },
+    "z 檢定（σ 已知）": {
+        "scope": "python",
+        "prefix": "ztest",
+        "description": "平均數的 z 檢定（Ch11）。tail：two（≠）、right（>）、left（<）。p 值 ≤ α 拒絕 H₀",
+        "body": [
+            "x_bar, mu0, sigma, n, alpha = ${1:178}, ${2:170}, ${3:65}, ${4:400}, ${5:0.05}",
+            "tail = '${6|two,right,left|}'",
+            "z = (x_bar - mu0) / (sigma / n ** 0.5)",
+            "p = {'two': 2 * stats.norm.sf(abs(z)), 'right': stats.norm.sf(z), 'left': stats.norm.cdf(z)}[tail]",
+            "crit = stats.norm.isf(alpha / 2 if tail == 'two' else alpha)  # 左尾的臨界值是 -crit",
+            "print(f'z = {z:.4f}，臨界值 = {crit:.4f}，p = {p:.4f}')",
+            "print('Reject H0' if p <= alpha else 'Do not reject H0')$0"
+        ]
+    },
+    "t 檢定（σ 未知）": {
+        "scope": "python",
+        "prefix": "ttest",
+        "description": "平均數的 t 檢定，自由度 n − 1（Ch12、HW12）。雙尾記得 abs() 和 ×2",
+        "body": [
+            "x_bar, mu0, s, n, alpha = ${1:52}, ${2:50}, ${3:15}, ${4:25}, ${5:0.1}",
+            "tail = '${6|two,right,left|}'",
+            "t = (x_bar - mu0) / (s / n ** 0.5)",
+            "p = {'two': 2 * stats.t.sf(abs(t), df=n - 1), 'right': stats.t.sf(t, df=n - 1), 'left': stats.t.cdf(t, df=n - 1)}[tail]",
+            "crit = stats.t.isf(alpha / 2 if tail == 'two' else alpha, df=n - 1)",
+            "print(f't = {t:.4f}，臨界值 = {crit:.4f}，p = {p:.4f}')",
+            "print('Reject H0' if p <= alpha else 'Do not reject H0')$0"
+        ]
+    },
+    "t 檢定：原始資料": {
+        "scope": "python",
+        "prefix": "ttestdata",
+        "description": "原始資料的 t 檢定；scipy 的 ttest_1samp 可以對答案（alternative='two-sided' / 'greater' / 'less'）",
+        "body": [
+            "x = ${1:df['Weight']}",
+            "x_bar, s, n = np.mean(x), np.std(x, ddof=1), len(x)",
+            "t = (x_bar - ${2:8}) / (s / n ** 0.5)",
+            "print(f'x̄ = {x_bar:.4f}，s = {s:.4f}，n = {n}，t = {t:.4f}，雙尾 p = {2 * stats.t.sf(abs(t), df=n - 1):.4f}')",
+            "print(stats.ttest_1samp(x, ${2:8}, alternative='${3|two-sided,greater,less|}'))  # 對答案$0"
+        ]
+    },
+    "變異數的卡方檢定": {
+        "scope": "python",
+        "prefix": "chi2test",
+        "description": "χ² = (n − 1)s² / σ₀²，自由度 n − 1；雙尾 p = 2 × min(左尾, 右尾)；母體要近似常態（HW12）",
+        "body": [
+            "s2, sigma2_0, n, alpha = ${1:220}, ${2:300}, ${3:100}, ${4:0.05}  # s2：樣本變異數",
+            "chi2 = (n - 1) * s2 / sigma2_0",
+            "left, right = stats.chi2.cdf(chi2, df=n - 1), stats.chi2.sf(chi2, df=n - 1)",
+            "p = {'two': 2 * min(left, right), 'right': right, 'left': left}['${5|two,right,left|}']",
+            "print(f'χ² = {chi2:.4f}，p = {p:.4f}')",
+            "print('Reject H0' if p <= alpha else 'Do not reject H0')$0"
+        ]
+    },
+    "變異數的信賴區間": {
+        "scope": "python",
+        "prefix": "civar",
+        "description": "σ² 的區間 [(n−1)s²/χ²_{α/2}, (n−1)s²/χ²_{1−α/2}]：下限除以大的卡方值；區間不對稱",
+        "body": [
+            "s2, n, alpha = ${1:0.70}, ${2:10}, ${3:0.05}",
+            "chi2_upper = stats.chi2.ppf(1 - alpha / 2, df=n - 1)  # 大的",
+            "chi2_lower = stats.chi2.ppf(alpha / 2, df=n - 1)  # 小的",
+            "print(f'[{(n - 1) * s2 / chi2_upper:.4f}, {(n - 1) * s2 / chi2_lower:.4f}]')$0"
+        ]
+    },
+    "比例的檢定": {
+        "scope": "python",
+        "prefix": "proptest",
+        "description": "z = (p̂ − p₀) / √(p₀(1−p₀)/n)：檢定用 p₀ 算標準誤；條件 np₀、n(1−p₀) ≥ 5（Ch12 續）",
+        "body": [
+            "x, n, p0, alpha = ${1:58}, ${2:400}, ${3:0.12}, ${4:0.1}",
+            "p_hat = x / n",
+            "z = (p_hat - p0) / (p0 * (1 - p0) / n) ** 0.5",
+            "p = {'two': 2 * stats.norm.sf(abs(z)), 'right': stats.norm.sf(z), 'left': stats.norm.cdf(z)}['${5|two,right,left|}']",
+            "print(f'p̂ = {p_hat:.4f}，z = {z:.4f}，p = {p:.4f}')",
+            "print('Reject H0' if p <= alpha else 'Do not reject H0')$0"
+        ]
+    },
+    "比例的信賴區間": {
+        "scope": "python",
+        "prefix": "ciprop",
+        "description": "p̂ ± z_{α/2}√(p̂(1−p̂)/n)：區間用 p̂ 算標準誤（HW13 12.97）",
+        "body": [
+            "x, n, alpha = ${1:97}, ${2:344}, ${3:0.05}",
+            "p_hat = x / n",
+            "half = stats.norm.isf(alpha / 2) * (p_hat * (1 - p_hat) / n) ** 0.5",
+            "print(f'[{p_hat - half:.4f}, {p_hat + half:.4f}]')$0"
+        ]
+    },
+    "母體總數的區間（比例 × N）": {
+        "scope": "python",
+        "prefix": "citotal",
+        "description": "用原始資料算 p̂，區間乘母體大小 N，估計「有幾個」（HW13 12.106、12.117）",
+        "body": [
+            "col = ${1:df['Masks']}",
+            "x, n, N = (col == ${2:1}).sum(), col.count(), ${3:30706072}",
+            "p_hat = x / n",
+            "half = stats.norm.isf(${4:0.05} / 2) * (p_hat * (1 - p_hat) / n) ** 0.5",
+            "print(f'p̂ = {p_hat:.4f}，比例：[{p_hat - half:.4f}, {p_hat + half:.4f}]')",
+            "print(f'總數：[{N * (p_hat - half):,.0f}, {N * (p_hat + half):,.0f}]')$0"
+        ]
+    },
+    "第二型錯誤 β": {
+        "scope": "python",
+        "prefix": "beta2",
+        "description": "β 三步驟：① H₀ 下用 α 找 x̄ 的臨界值 ② 真實 μ = μ₁ ③ 沒落進拒絕域的機率。右尾 cdf、左尾 sf（左尾臨界值用減的）",
+        "body": [
+            "mu0, mu1, sigma, n, alpha = ${1:170}, ${2:180}, ${3:65}, ${4:400}, ${5:0.05}",
+            "se = sigma / n ** 0.5",
+            "x_crit = mu0 + stats.norm.isf(alpha) * se  # 右尾；左尾改成 mu0 - ...",
+            "beta = stats.norm.cdf((x_crit - mu1) / se)  # 右尾；左尾改成 stats.norm.sf(...)",
+            "print(f'x_crit = {x_crit:.4f}，β = {beta:.4f}，檢定力 = {1 - beta:.4f}')$0"
+        ]
+    },
+    "OC 曲線": {
+        "scope": "python",
+        "prefix": "occurve",
+        "description": "OC 曲線：橫軸真實 μ、縱軸 β；畫好幾個 n 比較（HW11 11.71）。檢定力曲線畫 1 - beta",
+        "body": [
+            "mu0, sigma, alpha = ${1:400}, ${2:50}, ${3:0.05}",
+            "mu = np.linspace(mu0, mu0 + ${4:100}, 201)",
+            "for n in [${5:10, 50, 100}]:",
+            "    se = sigma / n ** 0.5",
+            "    x_crit = mu0 + stats.norm.isf(alpha) * se",
+            "    beta = stats.norm.cdf((x_crit - mu) / se)",
+            "    plt.plot(mu, beta, label=f'n = {n}')",
+            "plt.xlabel('True mean μ')",
+            "plt.ylabel('β = P(Type II error)')",
+            "plt.title('Operating characteristic curve')",
+            "plt.legend()",
+            "plt.show()$0"
+        ]
+    },
+    "檢定的樣本數": {
+        "scope": "python",
+        "prefix": "nsizetest",
+        "description": "同時控制 α、β：n = ((z_α + z_β)σ / (μ₁ − μ₀))²，雙尾用 z_{α/2}；無條件進位",
+        "body": [
+            "mu0, mu1, sigma, alpha, beta = ${1:170}, ${2:180}, ${3:65}, ${4:0.05}, ${5:0.10}",
+            "z_a, z_b = stats.norm.isf(alpha), stats.norm.isf(beta)  # 雙尾：stats.norm.isf(alpha / 2)",
+            "print(math.ceil(((z_a + z_b) * sigma / (mu1 - mu0)) ** 2))$0"
+        ]
+    },
+    "估計比例的樣本數": {
+        "scope": "python",
+        "prefix": "nsizeprop",
+        "description": "n = (z_{α/2}√(p̂(1−p̂)) / W)²；沒有 p̂ 用 0.5；W 用比例（3 個百分點 = 0.03）；無條件進位",
+        "body": [
+            "W, alpha, p_hat = ${1:0.03}, ${2:0.05}, ${3:0.5}",
+            "print(math.ceil((stats.norm.isf(alpha / 2) * (p_hat * (1 - p_hat)) ** 0.5 / W) ** 2))$0"
+        ]
+    },
+    "假設與結論": {
+        "scope": "python",
+        "prefix": "hyp",
+        "description": "作答時印出 H₀、H₁ 與結論（用題目的語言）；不拒絕時不能寫「接受 H₀」",
+        "body": [
+            "print('H0: ${1:μ <= 25}    H1: ${2:μ > 25}')",
+            "print(f'p-value = {p:.4f}', '<=' if p <= alpha else '>', f'alpha = {alpha}')",
+            "if p <= alpha:",
+            "    print('Reject H0. There is enough evidence to infer that ${3:the mean exceeds 25}.')",
+            "else:",
+            "    print('Do not reject H0. There is not enough evidence to infer that ${3:the mean exceeds 25}.')$0"
+        ]
+    },
+    "statkit 信賴區間": {
+        "scope": "python",
+        "prefix": "skci",
+        "description": "statkit 一行算區間並印出課程寫法：給 sigma= 用 z、給 s= 或原始資料用 t；比例用 sk.ci_prop(x, n)、變異數 sk.ci_var",
+        "body": [
+            "sk.ci_mean(xbar=${1:370.16}, ${2|sigma,s|}=${3:75}, n=${4:25}, conf=${5:0.95})$0"
+        ]
+    },
+    "statkit 假設檢定": {
+        "scope": "python",
+        "prefix": "sktest",
+        "description": "statkit 一行做檢定：印出 H₀/H₁、統計量、臨界值、p 值、結論與程式碼。比例 sk.test_prop、變異數 sk.test_var、β 用 sk.type2",
+        "body": [
+            "sk.test_mean(xbar=${1:178}, ${2|sigma,s|}=${3:65}, n=${4:400}, mu0=${5:170}, alpha=${6:0.05}, tail='${7|two,right,left|}')$0"
+        ]
+    },
+    "假設": {
+        "scope": "markdown",
+        "prefix": "mdhyp",
+        "description": "H₀ 與 H₁：想證明的放 H₁、等號放 H₀",
+        "body": [
+            "$H_0: \\mu ${1|=,\\le,\\ge|} ${2:50}$, $H_1: \\mu ${3|\\neq,>,<|} ${2:50}$$0"
+        ]
+    },
+    "信賴區間（z）": {
+        "scope": "markdown",
+        "prefix": "mdci",
+        "description": "σ 已知的信賴區間公式",
+        "body": [
+            "$\\bar{x} \\pm z_{\\alpha/2}\\frac{\\sigma}{\\sqrt{n}}$$0"
+        ]
+    },
+    "t 統計量": {
+        "scope": "markdown",
+        "prefix": "mdt",
+        "description": "σ 未知的 t 統計量與區間，自由度 n − 1",
+        "body": [
+            "$t = \\frac{\\bar{x} - \\mu_0}{s/\\sqrt{n}}, \\quad \\bar{x} \\pm t_{\\alpha/2,\\,n-1}\\frac{s}{\\sqrt{n}}$$0"
+        ]
+    },
+    "卡方統計量": {
+        "scope": "markdown",
+        "prefix": "mdchi2",
+        "description": "變異數的卡方統計量，自由度 n − 1",
+        "body": [
+            "$\\chi^2 = \\frac{(n-1)s^2}{\\sigma_0^2}$$0"
+        ]
+    },
+    "比例的檢定與區間": {
+        "scope": "markdown",
+        "prefix": "mdphat",
+        "description": "比例：檢定用 p₀、區間用 p̂ 算標準誤",
+        "body": [
+            "$z = \\frac{\\hat{p} - p_0}{\\sqrt{p_0(1-p_0)/n}}, \\quad \\hat{p} \\pm z_{\\alpha/2}\\sqrt{\\frac{\\hat{p}(1-\\hat{p})}{n}}$$0"
         ]
     }
 }

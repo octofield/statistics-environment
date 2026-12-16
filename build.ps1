@@ -49,6 +49,22 @@ $Dl = Join-Path $Repo "build\downloads"
 $Version = (Get-Content -Raw "$Repo\VERSION").Trim()
 # 舊版留下、現在已經不用的檔案（相對於 STAT_EXAM\）；精靈複製到隨身碟前也會刪掉隨身碟上的這些
 $LegacyFiles = @("5_新增考卷.bat", "workspace\tools\new_exam.py", "workspace\tools\templates")
+
+function Test-PathOverlap([string]$A, [string]$B) {
+    # 兩個資料夾是同一個、或一個在另一個裡面？跟 setup\wizard_core.ps1 的 Test-PathOverlap 一樣
+    if (-not $A -or -not $B) { return $false }
+    $a = [IO.Path]::GetFullPath($A).TrimEnd('\') + '\'
+    $b = [IO.Path]::GetFullPath($B).TrimEnd('\') + '\'
+    return $a.StartsWith($b, [StringComparison]::OrdinalIgnoreCase) -or $b.StartsWith($a, [StringComparison]::OrdinalIgnoreCase)
+}
+
+# 講義 / 作業資料夾包含建立位置的話，robocopy 會把環境也複製進去，一層一層直到硬碟滿：開始下載前就停下來
+foreach ($pair in @(@("講義", $HandoutsDir, "-HandoutsDir"), @("作業", $HomeworkDir, "-HomeworkDir"))) {
+    $what, $dir, $flag = $pair
+    if ($dir -and (Test-Path -LiteralPath $dir) -and (Test-PathOverlap $dir $Out)) {
+        throw "${what}資料夾（$flag $dir）和建立位置（-Out $Out）重疊：複製${what}時會把環境也複製進去，直到硬碟空間用完。請選一個只放${what}的資料夾，或換一個建立位置。"
+    }
+}
 New-Item -ItemType Directory -Force $Dl, $Out | Out-Null
 
 # 每一步的耗時，最後印成總表（回報「很慢」時看 log 就知道慢在哪裡）

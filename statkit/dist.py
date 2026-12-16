@@ -174,8 +174,9 @@ class NormalDist(Dist):
         mu, sigma = float(mu), float(sigma)
         if sigma <= 0:
             raise ValueError("常態分布的標準差 σ 要大於 0")
+        # 考卷寫 ND(μ, σ²)：第二個參數是變異數，所以 σ 和 σ² 都印出來
         super().__init__(stats.norm(loc=mu, scale=sigma), kw or f"loc={fmt(mu)}, scale={fmt(sigma)}",
-                         f"ND(μ={_r4(mu)}, σ={_r4(sigma)})")
+                         f"ND(μ={_r4(mu)}, σ={_r4(sigma)}；σ²={_r4(sigma ** 2)})")
         self.mu, self.sigma = mu, sigma
         # 線性組合的組成：[(係數, 原本的常態)]，加上常數；同一個變數出現兩次會合併（X + X = 2X，不是獨立相加）
         self._terms = terms if terms is not None else [(1.0, self)]
@@ -232,20 +233,29 @@ class NormalDist(Dist):
         return (-self) + other
 
     # -------------------------------------------------------- 說明
-    def sample_mean(self, n, show=True):
-        """樣本大小 n 的樣本平均數 X̄ ~ ND(μ, σ/√n)（講義 06a 定理 5；母體是常態時）。
+    def sample_mean(self, n, show=True, N=None):
+        """樣本大小 n 的樣本平均數 X̄ ~ ND(μ, σ/√n)，變異數 σ²/n（講義 06a 定理 5、Ch9；母體是常態或 n ≥ 30）。
 
         參數
             n        : 樣本大小
             show     : True 印出 σ/√n 的計算
+            N        : 母體大小；n/N > 0.05 時標準誤乘有限母體修正 √((N − n)/(N − 1))（Ch9）
         例
             X = sk.Normal(80, 10)
-            Xbar = X.sample_mean(4)       # ND(80, 5)
+            Xbar = X.sample_mean(4)       # 標準差 5、變異數 25
             Xbar.P('X > 82')
+            sk.Normal(30, var=64).sample_mean(16).P('X < 28.5 or X > 31.5')   # 期中 8E
         """
         se = self.sigma / math.sqrt(n)
-        d = NormalDist(self.mu, se, kw=f"loc={fmt(self.mu)}, scale={fmt(self.sigma)} / math.sqrt({n})",
-                       how=f"X̄ ~ ND(μ, σ/√n) = ND({_r4(self.mu)}, {_r4(self.sigma)}/√{n}) = ND({_r4(self.mu)}, {_r4(se)})")
+        fpc_kw, fpc_how = "", ""
+        if N and n / N > 0.05:
+            k = math.sqrt((N - n) / (N - 1))
+            se *= k
+            fpc_kw = f" * math.sqrt(({fmt(N)} - {n}) / ({fmt(N)} - 1))"
+            fpc_how = f" × √((N − n)/(N − 1)) = × {_r4(k)}（n/N = {_r4(n / N)} > 0.05，有限母體修正）"
+        d = NormalDist(self.mu, se, kw=f"loc={fmt(self.mu)}, scale={fmt(self.sigma)} / math.sqrt({n}){fpc_kw}",
+                       how=(f"X̄ ~ ND(μ, σ/√n) = ND({_r4(self.mu)}, {_r4(self.sigma)}/√{n}){fpc_how} = ND({_r4(self.mu)}, {_r4(se)})"
+                            f"\n　用考卷的記號（第二個是變異數）：ND(μ, σ²/n) = ND({_r4(self.mu)}, {_r4(se ** 2)})"))
         if show:
             print(d._how)
             print(f"程式碼：stats.norm.cdf(x=..., {d.kw})")
@@ -262,17 +272,27 @@ class NormalDist(Dist):
         return super().__repr__() + ("　（.explain() 看算式）" if self._how else "")
 
 
-def Normal(mu=0, sigma=1):
-    """常態分布 ND(μ, σ)。可以直接做運算：2*X + 3*Y + 6、X.sample_mean(n)（見 sk.NormalDist）。
+def Normal(mu=0, sigma=None, *, var=None):
+    """常態分布。可以直接做運算：2*X + 3*Y + 6、X.sample_mean(n)（見 sk.NormalDist）。
+
+    ⚠ 考卷寫 ND(μ, σ²)：第二個參數是「變異數」。ND(30, 64) 要寫 sk.Normal(30, var=64) 或 sk.Normal(30, 8)。
 
     參數
         mu       : 平均數 μ
-        sigma    : 標準差 σ（> 0）；注意不是變異數
+        sigma    : 標準差 σ（> 0）
+        var      : 變異數 σ²（跟 sigma 擇一）
     例
         sk.Normal(80, 10).P('70 <= X <= 90')
+        sk.Normal(30, var=64).P('X < 24')                       # 考卷的 ND(30, 64)
         W = 6 + 2 * sk.Normal(81, 8) + 3 * sk.Normal(12, 3)     # 獨立常態的線性組合
     """
-    return NormalDist(mu, sigma)
+    if sigma is not None and var is not None:
+        raise ValueError("sigma（標準差）和 var（變異數）只能給一個")
+    if var is not None:
+        if var <= 0:
+            raise ValueError("變異數 var 要大於 0")
+        return NormalDist(mu, math.sqrt(var), kw=f"loc={fmt(mu)}, scale=math.sqrt({fmt(var)})")
+    return NormalDist(mu, 1 if sigma is None else sigma)
 
 
 def Discrete(xs, ps):

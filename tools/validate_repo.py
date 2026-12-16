@@ -137,6 +137,45 @@ def check_import_exam():
         fail(ROOT / "VERSION", "版本號要是 X.Y.Z 的格式")
 
 
+def check_folder_conflict():
+    """講義 / 作業資料夾包含建立位置時要擋下來（不然會把環境一層一層複製進自己，直到硬碟滿）。"""
+    import tempfile
+
+    sys.path.insert(0, str(ROOT / "setup"))
+    import build_mac
+
+    with tempfile.TemporaryDirectory() as tmp:
+        desk = Path(tmp) / "Desktop"
+        (desk / "hw").mkdir(parents=True)
+        (desk / "STAT_EXAM" / "workspace" / "homework").mkdir(parents=True)
+        out = desk / "STAT_EXAM"
+        cases = [  # (講義, 作業, 應該擋下來嗎)
+            ("", desk, True),                                          # 作業選了整個桌面
+            (desk, "", True),
+            ("", out / "workspace" / "homework", True),                # 選了環境裡面的資料夾
+            ("", desk / "hw", False),
+            ("", "", False),
+        ]
+        for handouts, homework, want in cases:
+            if bool(build_mac.folder_conflict(out, handouts, homework)) != want:
+                fail(ROOT / "setup" / "build_mac.py", f"folder_conflict({handouts!r}, {homework!r}) 應該是 {want}")
+        if build_mac.paths_overlap(desk / "stat", desk / "stat2"):
+            fail(ROOT / "setup" / "build_mac.py", "stat 和 stat2 不應該算重疊")
+    if sys.platform == "win32":
+        core = str(ROOT / "setup" / "wizard_core.ps1").replace("'", "''")
+        cmd = (f". '{core}'; $bad = @()\n"
+               "if (-not (Test-PathOverlap 'C:\\Users\\A\\Desktop' 'C:\\Users\\A\\Desktop\\STAT_EXAM')) { $bad += 'desktop' }\n"
+               "if (-not (Test-PathOverlap 'c:\\stat\\' 'C:\\STAT\\STAT_EXAM')) { $bad += 'case' }\n"
+               "if (Test-PathOverlap 'D:\\stat' 'D:\\stat2') { $bad += 'stat2' }\n"
+               "if (Test-PathOverlap '' 'D:\\x') { $bad += 'empty' }\n"
+               "if (-not (Get-FolderConflict ([pscustomobject]@{ Out = 'E:\\STAT_EXAM'; UsbDrive = 'E:' }))) { $bad += 'usb' }\n"
+               "if (Get-FolderConflict ([pscustomobject]@{ Out = 'C:\\X\\STAT_EXAM'; HomeworkDir = 'C:\\X\\hw'; UsbDrive = 'E:' })) { $bad += 'ok' }\n"
+               "$bad -join ','")
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.stdout.strip() or r.returncode != 0:
+            fail(ROOT / "setup" / "wizard_core.ps1", f"Test-PathOverlap / Get-FolderConflict 結果不對：{r.stdout.strip()} {r.stderr.strip()[:300]}")
+
+
 def check_notebooks():
     import os
 
@@ -161,6 +200,8 @@ if __name__ == "__main__":
     check_scripts()
     print("檢查匯入考卷、版本號…")
     check_import_exam()
+    print("檢查講義 / 作業資料夾和建立位置重疊…")
+    check_folder_conflict()
     if "--fast" not in sys.argv:
         print("執行 notebook…")
         check_notebooks()

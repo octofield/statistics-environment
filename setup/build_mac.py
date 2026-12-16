@@ -111,6 +111,22 @@ def copy_tree(src, dst):
     shutil.copytree(src, dst, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", ".ipynb_checkpoints"))
 
 
+def paths_overlap(a, b):
+    """兩個資料夾是同一個、或一個在另一個裡面？（跟 build.ps1 的 Test-PathOverlap 一樣）"""
+    a, b = Path(a).expanduser().resolve(), Path(b).expanduser().resolve()
+    return a == b or a.is_relative_to(b) or b.is_relative_to(a)
+
+
+def folder_conflict(out, handouts, homework):
+    """講義 / 作業資料夾和建立位置重疊時回傳說明，沒問題回傳 None。
+    作業資料夾包含建立位置的話，複製作業會把環境也複製進去，一層一層直到硬碟滿。"""
+    for what, src in (("講義", handouts), ("作業", homework)):
+        if src and str(src).strip() and Path(src).expanduser().is_dir() and paths_overlap(src, out):
+            return (f"\n{what}資料夾（{src}）和建立位置（{out}）重疊：複製{what}時會把環境也複製進去，直到硬碟空間用完。\n"
+                    f"請選一個只放{what}的資料夾，或換一個建立位置。")
+    return None
+
+
 # ------------------------------------------------------------------ VS Code 擴充
 def version_key(v):
     return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
@@ -244,6 +260,9 @@ def main():
     args = ap.parse_args()
 
     out = args.out.expanduser().resolve()
+    conflict = folder_conflict(out, args.handouts, args.homework)
+    if conflict:
+        sys.exit(conflict)
     ws = out / "workspace"
     DL.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)

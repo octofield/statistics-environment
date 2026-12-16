@@ -399,6 +399,9 @@ function Test-Page([int]$i) {
         }
         $iOpts {
             if (-not $S.Out) { [void](Show-Message "請選擇建立位置。"); return $false }
+            $conflict = Get-FolderConflict ([pscustomobject]@{ Out = $S.Out; HandoutsDir = $S.HandoutsDir; HomeworkDir = $S.HomeworkDir
+                                                                UsbDrive = $(if ($S.CopyUsb) { $S.UsbDrive } else { "" }) })
+            if ($conflict) { [void](Show-Message $conflict "OK" "Warning"); return $false }
             $need = (Get-RequiredGB $S) + 1.2               # 加上下載快取
             $free = Get-FreeSpaceGB $S.Out
             if ($null -ne $free -and $free -lt $need -and -not (Test-Path (Join-Path $S.Out "WPy64-*"))) {

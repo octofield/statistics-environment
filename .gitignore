@@ -1,5 +1,6 @@
 build/
 dist/
+new/
 __pycache__/
 
 # CI / 安裝檔編譯時產生的檔案
@@ -24,3 +25,4 @@ data/
 *.csv
 *_HW*.ipynb
 *_HW*.html
+*midterm*.ipynb

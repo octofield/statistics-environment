@@ -28,7 +28,8 @@
   workspace\常見問題.md     遇到問題先看這裡（VS Code 開啟後按 Ctrl+Shift+V 看排版好的版本）
   workspace\exam\           作答區（匯入的考卷在這裡）；_backup\ 是每次匯出時的備份
   workspace\data\           自己練習用的資料（在 exam\ 裡讀要寫 '../data/檔名.xlsx'）；考卷的資料檔要跟考卷一起放在 exam\
-  workspace\notes\          公式總表、Markdown 與 LaTeX 語法、各章速查筆記
+  workspace\notes\          公式總表、Markdown 與 LaTeX 語法、各章速查筆記（視覺化、敘述統計、機率與分布、常態、
+                            抽樣、估計、假設檢定、單一母體推論）
   workspace\handouts\       講義（_text\ 是 PDF 文字，VS Code Ctrl+Shift+F 可搜尋）
   workspace\homework\       作業
   workspace\docs-offline\   pandas / numpy / scipy / Python 離線文件
@@ -48,6 +49,7 @@
 
 【注意】
   - 匯出的 HTML 用網路載入公式字型，斷網時本機預覽公式可能顯示成原始 LaTeX，上傳後正常
+  - 考卷寫 ND(μ, σ²)：第二個參數是「變異數」，scipy 的 scale 要放標準差（ND(30, 64) → scale=8）
   - sk.explore() 的互動畫面不會出現在 HTML 裡，請把它產生的程式碼貼到 cell 執行
   - sk.explore() 在 VS Code 裡偶爾顯示不出輸入框：改用 sk.explore(text=True)（一問一答，斷網也能用），或在 JupyterLab 用
   - 第一次在新電腦上啟動會比較慢（建立字型快取），之後就快了

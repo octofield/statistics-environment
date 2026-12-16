@@ -15,10 +15,13 @@ from .dist import (Binom, Discrete, Dist, Expon, Geom, Hypergeom, Normal, Normal
                    quantile, sample_size)
 from .plots import (bar, bar_grouped, box, box_by, freq_polygon, hist, hist_classes, ogive, pareto, pie, qq_plot,
                     scatter_by, scatter_matrix, scatter_r, stem_leaf, tidy)
+from .infer import (Phat, ci_mean, ci_prop, ci_total, ci_var, oc_curve, plot_test, sample_size_prop,
+                    sample_size_test, sampling_error, stratified_sample, systematic_sample, test_mean, test_prop,
+                    test_var, type2)
 from .rv import expect, joint, posterior
 from .sim import estimate_pi, monty_hall, sample_means
 
-__version__ = "1.2.1"
+__version__ = "1.3.0"
 
 _HELP = """
 statkit 功能列表　（每個函式都可以用 help(sk.函式名) 或 Shift+Tab 看說明）
@@ -67,6 +70,7 @@ statkit 功能列表　（每個函式都可以用 help(sk.函式名) 或 Shift+
 【機率分布】（參數用課本的記號）
   sk.Binom(n, p)   sk.Poisson(λ)   sk.Hypergeom(N, K, n)   sk.Geom(p)
   sk.Uniform(a, b) sk.Expon(λ)     sk.Normal(μ, σ)
+  sk.Normal(30, var=64)                      ⚠ 考卷的 ND(μ, σ²) 第二個參數是變異數 → 用 var=
   sk.Discrete([0, 1, 2], [0.25, 0.5, 0.25])  自訂機率表
   X.P("X >= 10")                             機率（自動處理離散的 ≥ / >），印出課程寫法的程式碼
   X.P("X <= 114 or X >= 126")                兩邊的尾巴（偏離超過某個值）
@@ -81,8 +85,32 @@ statkit 功能列表　（每個函式都可以用 help(sk.函式名) 或 Shift+
 
 【常態的運算與抽樣】
   W = 6 + 2 * X + 3 * Y                      獨立常態的線性組合 → 還是常態；W.explain() 看算式
-  X.sample_mean(n)                           樣本平均數 X̄ ~ ND(μ, σ/√n)
-  sk.sample_size(sigma=40, margin=6, prob=0.99)          最小樣本數
+  X.sample_mean(n)                           樣本平均數 X̄ ~ ND(μ, σ/√n)；N=900 時自動判斷有限母體修正
+  sk.sample_size(sigma=40, margin=6, prob=0.99)          最小樣本數（Ch10 估計 μ 的樣本數也是這個，prob = 信心水準）
+
+【抽樣與抽樣分布】（Ch8 / Ch9）
+  sk.stratified_sample(df, 'Gender', 600, seeds=[14561, 25971])   分層抽樣（比例配置，每層一個 seed）
+  sk.systematic_sample(df, 30, start=18)     系統抽樣（每隔 k = N/n 個抽 1 個）
+  sk.sampling_error(df['x'], {'SRS': s1, '分層': s2})   抽樣誤差 = 統計量 − 參數
+  sk.Phat(0.5, 600).P('X < 0.45')            樣本比例 p̂ ≈ ND(p, √(p(1−p)/n))
+
+【估計】（Ch10 / Ch12）σ 已知給 sigma= → z；只有樣本 s（或原始資料）→ t，df = n − 1
+  sk.ci_mean(xbar=370.16, sigma=75, n=25)    μ 的信賴區間（conf=0.95）
+  sk.ci_mean(df['Rent'], name="df['Rent']")  用原始資料（σ 未知 → t）；N= 有限母體修正
+  sk.ci_total(xbar=..., s=..., n=..., N=...) 母體總和 Nμ 的區間
+  sk.ci_var(s2=0.6333, n=25, conf=0.99)      σ² 的區間（卡方，不對稱）
+  sk.ci_prop(97, 344)                        比例的區間；N= 估計「有幾個」；data=df['A'], success=1 用原始資料
+  sk.sample_size_prop(0.03, conf=0.95)       估計比例要多少樣本（沒有 p̂ 用 0.5）
+
+【假設檢定】（Ch11 / Ch12）tail='two' / 'right' / 'left'；印出 H₀/H₁、臨界值、p 值、結論與程式碼
+  sk.test_mean(xbar=178, sigma=65, n=400, mu0=170, tail='right')   z 檢定（σ 已知）
+  sk.test_mean(xbar=52, s=15, n=25, mu0=50, alpha=0.1)             t 檢定（σ 未知）
+  sk.test_var(s2=220, n=100, sigma2_0=300)   變異數的卡方檢定
+  sk.test_prop(58, 400, p0=0.12, tail='right', alpha=0.1)          比例的 z 檢定（標準誤用 p₀）
+  sk.type2(mu0=170, mu1=180, sigma=65, n=400)                      β 與檢定力
+  sk.oc_curve(mu0=400, sigma=50, n=[10, 50, 100])                  OC 曲線（power=True 檢定力曲線）
+  sk.sample_size_test(mu0=170, mu1=180, sigma=65, alpha=0.05, beta=0.1)   控制 α、β 的樣本數
+  sk.plot_test(r.stat, 'two', 0.05, df=24)   畫拒絕域與檢定統計量
 
 【兩個隨機變數、貝氏、期望值】
   sk.joint(p, xs=[2, 3], ys=[1, 4, 5])       聯合機率表：邊際、E[XY]、Cov、ρ、是否獨立（conditional='x' 條件機率）

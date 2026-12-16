@@ -83,6 +83,40 @@ function Get-BuildArguments {
     return , $a
 }
 
+function Test-PathOverlap([string]$A, [string]$B) {
+    # 兩個資料夾是同一個、或一個在另一個裡面？（不分大小寫；D:\stat 和 D:\stat2 不算）
+    # 跟 build.ps1 的 Test-PathOverlap 一樣，改這裡要一起改
+    if (-not $A -or -not $B) { return $false }
+    $a = [IO.Path]::GetFullPath($A).TrimEnd('\') + '\'
+    $b = [IO.Path]::GetFullPath($B).TrimEnd('\') + '\'
+    return $a.StartsWith($b, [StringComparison]::OrdinalIgnoreCase) -or $b.StartsWith($a, [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-FolderConflict {
+    <# 講義 / 作業資料夾、隨身碟和建立位置重疊時回傳說明（沒問題回傳 $null）。
+       作業資料夾包含建立位置時，複製作業會把環境也複製進去，一層一層直到硬碟滿。
+       $Options 欄位：Out、HandoutsDir、HomeworkDir、UsbDrive（不複製到隨身碟就留空） #>
+    param($Options)
+    $out = [string]$Options.Out
+    foreach ($pair in @(@("講義", $Options.HandoutsDir), @("作業", $Options.HomeworkDir))) {
+        $what, $dir = $pair
+        if (-not $dir -or -not (Test-PathOverlap $dir $out)) { continue }
+        $full = [IO.Path]::GetFullPath($dir).TrimEnd('\'); $o = [IO.Path]::GetFullPath($out).TrimEnd('\')
+        if ($o.StartsWith($full + '\', [StringComparison]::OrdinalIgnoreCase)) {
+            return "${what}資料夾「$full」包含建立位置「$o」，複製${what}時會把環境也複製進去，一層一層直到硬碟空間用完。`n`n" +
+                   "請選一個只放${what}的資料夾，或把建立位置換到這個資料夾以外的地方。"
+        }
+        return "${what}資料夾「$full」在建立位置「$o」裡面（或就是同一個資料夾）。`n`n請選建立位置以外的${what}資料夾。"
+    }
+    if ($Options.UsbDrive) {
+        $dst = [IO.Path]::Combine($Options.UsbDrive.TrimEnd('\') + '\', [IO.Path]::GetFileName($out.TrimEnd('\')))
+        if (Test-PathOverlap $dst $out) {
+            return "建立位置「$out」就在隨身碟上，不用再複製到隨身碟。`n`n請取消勾選「完成後複製到隨身碟」，或把建立位置換到電腦的硬碟。"
+        }
+    }
+    return $null
+}
+
 function Get-RemovableDrives {
     # 卸除式磁碟（隨身碟）：DriveType = 2
     Get-CimInstance Win32_LogicalDisk -Filter "DriveType=2" -ErrorAction SilentlyContinue |
